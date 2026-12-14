@@ -1,13 +1,13 @@
 {
-  "name": "@que2333/dsh-agent-features",
-  "version": "2.1.28",
+  "name": "dsh-powertools",
+  "version": "2.1.29",
   "private": true,
   "type": "module",
   "description": "dsh-powertools: appearance, sidebar, conversation enhancements and telemetry.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/que2333/dsh-agent-features.git"
+    "url": "git+https://github.com/que2333/dsh-powertools.git"
   },
   "main": "./index.js",
   "exports": {
@@ -45,12 +45,6 @@
       ]
     }
   },
-  "dependencies": {
-    "@que2333/dsh-powertools": "2.1.28"
-  },
-  "bundleDependencies": [
-    "@que2333/dsh-powertools"
-  ],
   "packageManager": "pnpm@11.28.5",
   "scripts": {
     "build": "node scripts/build-powertools.mjs",

@@ -1,6 +1,29 @@
 // Small, reversible adapters for native UI pieces that do not yet expose slots.
+function pluginStyleTags() {
+  if (typeof document === 'undefined') return []
+  return [...document.querySelectorAll('style[data-plugin-css],style[data-plugin][data-path]')]
+}
+
+function pluginStyleSource(node) {
+  return node?.dataset?.pluginCss || node?.dataset?.path || ''
+}
+
+function isPluginStyleNode(node) {
+  return Boolean(
+    node &&
+    node.nodeType === 1 &&
+    node.tagName === 'STYLE' &&
+    (node.hasAttribute('data-plugin-css') || (node.hasAttribute('data-plugin') && node.hasAttribute('data-path'))),
+  )
+}
+
 function nativeClass(moduleName, localName) {
-  const tag = [...document.querySelectorAll('style[data-plugin-css]')].find(node => node.dataset.pluginCss.endsWith(`/${moduleName}.module.css`))
+  const exact = `${moduleName}.module.css`
+  const suffix = `/${exact}`
+  const tag = pluginStyleTags().find(node => {
+    const src = pluginStyleSource(node)
+    return src === exact || src.endsWith(suffix)
+  })
   return tag?.textContent.match(new RegExp(`\\.([a-zA-Z0-9_-]+_${localName})(?=[\\s\\[.{:#>,])`))?.[1]
 }
 
@@ -39,8 +62,8 @@ function collectNativeWeightCss() {
     }
     return chunk
   }
-  for (const tag of document.querySelectorAll('style[data-plugin-css]')) {
-    const src = tag.dataset.pluginCss || ''
+  for (const tag of pluginStyleTags()) {
+    const src = `${tag.dataset.plugin || ''} ${pluginStyleSource(tag)}`
     if (/xterm|brand-font/i.test(src)) continue
     let chunk = ''
     try {

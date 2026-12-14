@@ -13,6 +13,6 @@
 
 文件菜单使用 DSH 原生菜单和 Host 文件服务。会话搜索、分支、统计和系统提示词组装使用 DSH 原生接口；并行检索与读取、会话规则、阶段汇报各自通过独立开关控制，仅追加独立提示词小节，不替换其他插件的提示词或工具描述。阶段汇报默认关闭。
 
-本组件不包含账号额度、费用估算、装饰动效、协议强制、协议轮询或自动批准权限，不修改 DSH 的 `app.asar` 或安装文件。设计参考 [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)，适配 DSH **0.2.2-rc.5**。
+本组件不包含账号额度、费用估算、装饰动效、协议强制、协议轮询或自动批准权限，不修改 DSH 的 `app.asar` 或安装文件。设计参考 [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)，兼容 DSH **0.2.2-rc.5 ~ 0.3.0-rc.1**。
 
 License: MIT.

@@ -55,7 +55,7 @@ test('built client exposes one module with no protocol or prompt hooks', () => {
   let module
   const source = readFileSync(new URL('../powertools/client.js', import.meta.url), 'utf8')
   vm.runInNewContext(source, { window: { __ModuleLoader__: { load: value => { module = value } } } })
-  assert.equal(module.id, '@que2333/dsh-agent-features')
+  assert.equal(module.id, 'dsh-powertools')
   assert.equal(typeof module.factory, 'function')
   assert.doesNotMatch(source, /setInterval\(|reasoning\.summary|text\.verbosity|\/v1\/responses|autoAllow/)
   assert.match(source, /id: 'archived-sessions'/)

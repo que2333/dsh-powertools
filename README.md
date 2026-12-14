@@ -2,7 +2,7 @@
 
 为 DeepSeek Harness 提供外观、侧栏、会话操作和统计增强。安装后从左侧栏 **Powertools** 进入设置。
 
-界面设计参考 [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)，使用 DSH 原生服务、插槽和主题变量实现，支持 DSH **0.2.2-rc.5**。
+界面设计参考 [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)，使用 DSH 原生服务、插槽和主题变量实现，兼容 DSH **0.2.2-rc.5 ~ 0.3.0-rc.1**。
 
 ## 功能
 
@@ -25,14 +25,14 @@
 
 在 DSH 插件管理中通过仓库根目录安装：
 
-`https://github.com/que2333/dsh-agent-features`
+`https://github.com/que2333/dsh-powertools`
 
 发现索引：
 
-- `https://raw.githubusercontent.com/que2333/dsh-agent-features/main/plugin-market.json`
-- `https://cdn.jsdelivr.net/gh/que2333/dsh-agent-features@main/plugin-market.json`
+- `https://raw.githubusercontent.com/que2333/dsh-powertools/main/plugin-market.json`
+- `https://cdn.jsdelivr.net/gh/que2333/dsh-powertools@main/plugin-market.json`
 
-为使旧用户能直接更新，仓库地址和根安装包标识 `@que2333/dsh-agent-features` 保持兼容；显示名称及实际功能组件已改为 **dsh-powertools**。客户端入口由根安装包直接声明，以确保 DSH 正常注册左侧栏面板；归档和编辑仍在 Powertools 内独立控制。更新包后按 DSH 提示重启。
+插件包名与仓库名均已统一为 **`dsh-powertools`**。如果此前安装过旧包名 `@que2333/dsh-agent-features`，请先在 DSH 插件管理中卸载旧包，再安装 `dsh-powertools` 并按提示重启。归档与消息编辑仍在 Powertools 内独立控制。
 
 ## 开发
 

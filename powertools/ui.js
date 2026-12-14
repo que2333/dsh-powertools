@@ -10,7 +10,7 @@ function createPowertools(require, archivePlugin, editPlugin) {
   const store = createSettingsStore(localStorage)
   const useSettings = () => useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
   const PANEL = 'dsh-powertools'
-  const VERSION = '2.1.28'
+  const VERSION = '2.1.29'
   let context
   let changePage = () => {}
   const openPanel = (page = 'general') => { changePage(page); context.layout.selectPanel(PANEL) }
@@ -43,7 +43,7 @@ function createPowertools(require, archivePlugin, editPlugin) {
     ['features', '会话增强', 'bundledRules', '内置会话规则', '为新请求添加会话统计、分支和工具调用规则。'],
     ['features', '会话增强', 'responseBranch', '分支会话功能', '在侧栏菜单与每条回复底部提供分支会话入口；支持调用过子智能体的会话，并按序号重命名分支。'],
     ['features', '会话增强', 'messageEdit', '消息编辑功能', '在已发消息原位打开原生输入框，修改并重新生成回答。'],
-    ['features', '会话增强', 'fileContextMenu', '文件右键菜单', '右键文件链接或文件树可用本机应用打开（含行号）、引用、定位或复制路径。'],
+    ['features', '会话增强', 'fileContextMenu', '文件右键菜单', '右键文件链接或文件树可用本机应用打开、定位或复制路径（DSH 0.3+ 已内置原生菜单，启用时自动避让）。'],
     ['features', '会话增强', 'efficientIO', '并行检索与读取', '引导 Agent 在同一轮合并搜索与读取相关文件，减少来回调用轮次、加快响应速度。'],
     ['features', '会话增强', 'pasteCollapse', '粘贴长文本自动转为附件', '默认关闭。长纯文本会转为 .txt 附件；较大的文本以文件引用插入。'],
     ['features', '会话增强', 'archiveChats', '已归档聊天', '开启后可从 DSH 设置侧栏打开已归档列表，并恢复或永久删除会话。'],
@@ -1161,7 +1161,7 @@ function createPowertools(require, archivePlugin, editPlugin) {
               h('div', { className: 'pt-setting-copy' },
                 h('div', { className: 'pt-about-head' },
                   h('span', { className: 'pt-label' }, 'DSH Powertools'),
-                  h('a', { href: 'https://github.com/que2333/dsh-agent-features', target: '_blank', rel: 'noreferrer', className: 'pt-about-link', 'data-pt-tooltip': '打开 GitHub 仓库', 'aria-label': '打开 GitHub 仓库' }, h(OpenExternalSvg, { size: 12 })),
+                  h('a', { href: 'https://github.com/que2333/dsh-powertools', target: '_blank', rel: 'noreferrer', className: 'pt-about-link', 'data-pt-tooltip': '打开 GitHub 仓库', 'aria-label': '打开 GitHub 仓库' }, h(OpenExternalSvg, { size: 12 })),
                   h('span', { className: 'pt-about-ver' }, `v${VERSION}`)),
                 h('div', { className: 'pt-setting-description' }, 'DSH 外观、侧栏、遥测统计与会话增强套件。'))),
             h('div', { className: 'pt-setting-control' },
@@ -2021,7 +2021,7 @@ function createPowertools(require, archivePlugin, editPlugin) {
         let stylePending = false, disposed = false
         const headObserver = new MutationObserver(records => {
           if (stylePending || disposed) return
-          const hasPluginStyle = records.some(r => [...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 1 && n.tagName === 'STYLE' && n.hasAttribute('data-plugin-css')))
+          const hasPluginStyle = records.some(r => [...r.addedNodes, ...r.removedNodes].some(isPluginStyleNode))
           if (!hasPluginStyle) return
           stylePending = true
           queueMicrotask(() => { stylePending = false; if (!disposed) syncStyle() })
@@ -2068,7 +2068,7 @@ function createPowertools(require, archivePlugin, editPlugin) {
         control('usage', on('speedStats'), () => slot('conversation.composer.dock', 'usage', () => null))
         control('progress', on('progress'), () => slot('conversation.input.dock', 'todo', Progress, { order: 0 }))
         control('overviewType', s.enabled, () => {
-          const id = '@que2333/dsh-powertools/overview'
+          const id = 'dsh-powertools/overview'
           const unregister = ctx.sidebarRightTabs.register({ id, kind: 'powertools-overview', title: () => '会话概览', guide: [{ id: 'powertools-overview', order: 15, title: () => '会话概览', description: () => '上下文、Token、速度与耗时', icon: Icon }] })
           const body = ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({ name: 'sidebar.right.pane.tab', key: id }, Overview))
           return () => {
@@ -2081,7 +2081,8 @@ function createPowertools(require, archivePlugin, editPlugin) {
         control('overview', on('keepOverviewOpen'), () => slot('conversation.composer.dock', 'powertools.overview', OverviewPresence, { order: 10 }))
         control('timing', s.enabled && (s.timing || s.turnMeta || s.speedStats), () => slot('conversation.chat.turnTail', 'powertools.timing', TurnMetrics))
         control('quick', on('titlebarQuickPanel'), () => slot('conversation.input.left', 'powertools.quick', QuickPopover, { order: 20 }))
-        control('fileContextMenu', on('fileContextMenu') && !!contextMenus, () => {
+        const hasLegacyOpenPath = typeof ctx.remote?.session?.openWorkspacePath === 'function'
+        control('fileContextMenu', on('fileContextMenu') && !!contextMenus && hasLegacyOpenPath, () => {
           const register = (target, id) => contextMenus.register({
             id, target, order: 60,
             resolve: async value => {

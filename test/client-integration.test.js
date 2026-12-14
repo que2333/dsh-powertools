@@ -632,6 +632,84 @@ test('edit-message relocates the native DSH composer in place like AGY, preserve
 
     await act(async () => root.unmount())
     effects.reverse().forEach(fn => fn())
+    await new Promise(resolve => setTimeout(resolve, 10))
+  } finally {
+    dom.window.close()
+    for (const [key, desc] of saved) { if (desc) Object.defineProperty(globalThis, key, desc); else delete globalThis[key] }
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT
+  }
+})
+
+test('DSH 0.3.0 compatibility: detects data-plugin+data-path stylesheets and skips duplicate file context menus when openWorkspacePath is absent', async () => {
+  const dom = new JSDOM('<html><head><title>DSH 0.3</title></head><body><div id="root"></div></body></html>', { url: 'https://dsh.test', runScripts: 'outside-only', pretendToBeVisual: true })
+  const saved = new Map()
+  for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'MutationObserver']) {
+    saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key))
+    Object.defineProperty(globalThis, key, { configurable: true, value: dom.window[key] })
+  }
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  dom.window.localStorage.setItem('que2333.dsh-powertools.settings', JSON.stringify({
+    enabled: true,
+    customFontWeight: 500,
+    contextRing: true,
+    speedStats: true,
+    keepTurnOutline: true,
+    turnMeta: true,
+    fileContextMenu: true,
+  }))
+  dom.window.fetch = async () => ({ ok: true, json: async () => ({ ok: true, sessions: [] }) })
+  let client
+  const effects = [], menuContributions = []
+  const makeContext = (cleanup = effects) => {
+    const ctx = {
+      sessions: { list: { getSnapshot: () => ({ ids: [], byId: {} }) } },
+      workspaces: { list: { getSnapshot: () => ({ items: [], archivedSessionIds: [] }) } },
+      uiWorkspace: { unarchiveSession() {}, openSession() {} },
+      contextMenus: { register(entry) { menuContributions.push(entry); return () => {} }, notify() {} },
+      remote: { session: {} },
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { tabsIn: () => [], closeIn() {}, openTab() {} },
+      layout: { selectPanel() {}, panelInfo: { getSnapshot: () => ({ activePanelId: null }) } },
+      locale: { register: () => () => {}, bind: () => key => key },
+      effect(fn) { const dispose = fn(); const cb = typeof dispose === 'function' ? dispose : () => {}; cleanup.push(cb); return cb },
+      plugin(p) { const own = []; p.apply(makeContext(own)); return { dispose() { own.reverse().forEach(fn => fn()) } } },
+    }
+    ctx.slots = {
+      register() { return () => {} },
+      inject(_name, fn) { const d = fn(); cleanup.push(d); return d },
+    }
+    return ctx
+  }
+  dom.window.__ModuleLoader__ = { load(module) { client = module.factory(id => id === 'react' ? React : id === 'react-dom' ? ReactDOM : new Proxy({}, { get: () => props => React.createElement('svg', props) })) } }
+  vm.runInContext(readFileSync(new URL('../client.js', import.meta.url), 'utf8'), dom.getInternalVMContext())
+  const ctx = makeContext()
+  try {
+    client.apply(ctx)
+    assert.equal(menuContributions.length, 0, 'skips legacy fileContextMenu registration when DSH 0.3+ removes openWorkspacePath')
+
+    const addV3Style = (plugin, pathName, cssText) => {
+      const style = document.createElement('style')
+      style.setAttribute('data-plugin', plugin)
+      style.setAttribute('data-path', pathName)
+      style.textContent = cssText
+      document.head.append(style)
+      return style
+    }
+    addV3Style('@deepseek-ai/dsh-client-ui-conversation', 'src/client/ContextMeter.module.css', '.A6Bq1a_root{font-weight:500}')
+    addV3Style('@deepseek-ai/dsh-client-ui-conversation', 'src/client/InputBar.module.css', '.GRgSLq_dock{min-height:24px}')
+    addV3Style('@deepseek-ai/dsh-client-ui-chat', 'src/client/chat/TurnNavigator.module.css', '.SNx2jG_frame{display:none}')
+    addV3Style('@deepseek-ai/dsh-client-ui-chat', 'src/client/chat/TurnUsagePanel.module.css', '.BI5uFG_root{font-weight:600}')
+    await new Promise(resolve => setTimeout(resolve, 10))
+
+    const css = document.querySelector('style[data-dsh-powertools-features]').textContent
+    assert.match(css, /\.A6Bq1a_root\{display:none!important\}/, 'hides native 0.3.0 ContextMeter via data-plugin+data-path')
+    assert.match(css, /\[data-composer-dock\]\.GRgSLq_dock\{min-height:0!important;padding-top:0!important\}/, 'collapses 0.3.0 InputBar dock spacing')
+    assert.match(css, /\.SNx2jG_frame\{display:block!important;visibility:visible!important\}/, 'keeps 0.3.0 TurnNavigator visible')
+    assert.match(css, /\.BI5uFG_root\{display:none!important\}/, 'hides native 0.3.0 TurnUsagePanel')
+    assert.match(css, /\.A6Bq1a_root\{font-weight:var\(--agy-fw-medium\)!important\}/, 'remaps 0.3.0 hardcoded font-weight 500')
+    assert.match(css, /\.BI5uFG_root\{font-weight:var\(--agy-fw-semibold\)!important\}/, 'remaps 0.3.0 hardcoded font-weight 600')
+    effects.reverse().forEach(fn => fn())
+    await new Promise(resolve => setTimeout(resolve, 10))
   } finally {
     dom.window.close()
     for (const [key, desc] of saved) { if (desc) Object.defineProperty(globalThis, key, desc); else delete globalThis[key] }
