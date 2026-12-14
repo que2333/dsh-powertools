@@ -74,10 +74,19 @@
           "message-editing"
         ],
         "sortKeys": {
-          "published": 1797241700
+          "published": 1797242400
         }
       },
       "versions": [
+        {
+          "version": "2.1.32",
+          "publishTimestamp": 1797242400,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/que2333/dsh-powertools",
+            "commit": "f41ee6daf0cca8b427f5cf073c8c8d8b18ccb76d"
+          }
+        },
         {
           "version": "2.1.31",
           "publishTimestamp": 1797241700,
