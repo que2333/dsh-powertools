@@ -663,7 +663,14 @@ test('DSH 0.3.0 compatibility: detects data-plugin+data-path stylesheets and ski
   const makeContext = (cleanup = effects, allowed = new Set(client.inject ?? [])) => {
     const optionalServices = {
       contextMenus: { register(entry) { menuContributions.push(entry); return () => {} }, notify() {} },
-      remote: { session: {} },
+      remote: new Proxy({}, {
+        get(_target, prop) {
+          if (prop === 'session' && !allowed.has('remote.session')) {
+            throw new Error('cannot get property "remote.session" without inject')
+          }
+          return undefined
+        },
+      }),
     }
     const base = {
       sessions: { list: { getSnapshot: () => ({ ids: [], byId: {} }) } },
