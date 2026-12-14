@@ -660,25 +660,36 @@ test('DSH 0.3.0 compatibility: detects data-plugin+data-path stylesheets and ski
   dom.window.fetch = async () => ({ ok: true, json: async () => ({ ok: true, sessions: [] }) })
   let client
   const effects = [], menuContributions = []
-  const makeContext = (cleanup = effects) => {
-    const ctx = {
+  const makeContext = (cleanup = effects, allowed = new Set(client.inject ?? [])) => {
+    const optionalServices = {
+      contextMenus: { register(entry) { menuContributions.push(entry); return () => {} }, notify() {} },
+      remote: { session: {} },
+    }
+    const base = {
       sessions: { list: { getSnapshot: () => ({ ids: [], byId: {} }) } },
       workspaces: { list: { getSnapshot: () => ({ items: [], archivedSessionIds: [] }) } },
       uiWorkspace: { unarchiveSession() {}, openSession() {} },
-      contextMenus: { register(entry) { menuContributions.push(entry); return () => {} }, notify() {} },
-      remote: { session: {} },
       sidebarRightTabs: { register: () => () => {} },
       sidebarRight: { tabsIn: () => [], closeIn() {}, openTab() {} },
       layout: { selectPanel() {}, panelInfo: { getSnapshot: () => ({ activePanelId: null }) } },
       locale: { register: () => () => {}, bind: () => key => key },
+      reflect: { get: name => optionalServices[name] ?? base[name] },
       effect(fn) { const dispose = fn(); const cb = typeof dispose === 'function' ? dispose : () => {}; cleanup.push(cb); return cb },
-      plugin(p) { const own = []; p.apply(makeContext(own)); return { dispose() { own.reverse().forEach(fn => fn()) } } },
+      plugin(p) { const own = []; p.apply(makeContext(own, new Set(p.inject ?? []))); return { dispose() { own.reverse().forEach(fn => fn()) } } },
     }
-    ctx.slots = {
+    base.slots = {
       register() { return () => {} },
       inject(_name, fn) { const d = fn(); cleanup.push(d); return d },
     }
-    return ctx
+    const builtins = new Set(['effect', 'plugin', 'reflect'])
+    return new Proxy(base, {
+      get(target, prop) {
+        if (typeof prop === 'string' && !builtins.has(prop) && !allowed.has(prop)) {
+          throw new Error(`cannot get uninjected service "${prop}"`)
+        }
+        return target[prop]
+      },
+    })
   }
   dom.window.__ModuleLoader__ = { load(module) { client = module.factory(id => id === 'react' ? React : id === 'react-dom' ? ReactDOM : new Proxy({}, { get: () => props => React.createElement('svg', props) })) } }
   vm.runInContext(readFileSync(new URL('../client.js', import.meta.url), 'utf8'), dom.getInternalVMContext())

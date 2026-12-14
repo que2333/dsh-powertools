@@ -10,7 +10,7 @@ function createPowertools(require, archivePlugin, editPlugin) {
   const store = createSettingsStore(localStorage)
   const useSettings = () => useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
   const PANEL = 'dsh-powertools'
-  const VERSION = '2.1.29'
+  const VERSION = '2.1.30'
   let context
   let changePage = () => {}
   const openPanel = (page = 'general') => { changePage(page); context.layout.selectPanel(PANEL) }
@@ -2011,8 +2011,18 @@ function createPowertools(require, archivePlugin, editPlugin) {
     inject: ['slots', 'layout', 'locale', 'sessions', 'workspaces', 'uiWorkspace', 'sidebarRight', 'sidebarRightTabs'],
     apply(ctx) {
       context = ctx
-      let contextMenus
-      try { contextMenus = ctx.contextMenus } catch { contextMenus = undefined }
+      const optionalService = name => {
+        try {
+          const value = ctx.reflect?.get?.(name, false)
+          if (value !== undefined) return value
+        } catch {}
+        try {
+          return typeof ctx.get === 'function' ? ctx.get(name) : ctx[name]
+        } catch {
+          return undefined
+        }
+      }
+      const contextMenus = optionalService('contextMenus')
       ctx.effect(() => {
         const style = document.createElement('style'); style.dataset.dshPowertools = ''; style.textContent = UI_CSS; document.head.append(style)
         const featureStyle = document.createElement('style'); featureStyle.dataset.dshPowertoolsFeatures = ''; document.head.append(featureStyle)
@@ -2070,18 +2080,27 @@ function createPowertools(require, archivePlugin, editPlugin) {
         control('overviewType', s.enabled, () => {
           const id = 'dsh-powertools/overview'
           const unregister = ctx.sidebarRightTabs.register({ id, kind: 'powertools-overview', title: () => '会话概览', guide: [{ id: 'powertools-overview', order: 15, title: () => '会话概览', description: () => '上下文、Token、速度与耗时', icon: Icon }] })
-          const body = ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({ name: 'sidebar.right.pane.tab', key: id }, Overview))
+          let body
+          try {
+            body = ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({ name: 'sidebar.right.pane.tab', key: id }, Overview))
+          } catch (error) {
+            try { unregister() } catch {}
+            throw error
+          }
           return () => {
-            for (const sessionId of ctx.sessions.list.getSnapshot().ids) {
-              for (const tab of ctx.sidebarRight.tabsIn(sessionId)) if (tab.kind === 'powertools-overview') ctx.sidebarRight.closeIn(sessionId, tab.id)
-            }
-            body(); unregister()
+            try {
+              for (const sessionId of ctx.sessions.list.getSnapshot().ids) {
+                for (const tab of ctx.sidebarRight.tabsIn(sessionId)) if (tab.kind === 'powertools-overview') ctx.sidebarRight.closeIn(sessionId, tab.id)
+              }
+            } catch {}
+            try { body?.() } finally { unregister() }
           }
         })
         control('overview', on('keepOverviewOpen'), () => slot('conversation.composer.dock', 'powertools.overview', OverviewPresence, { order: 10 }))
         control('timing', s.enabled && (s.timing || s.turnMeta || s.speedStats), () => slot('conversation.chat.turnTail', 'powertools.timing', TurnMetrics))
         control('quick', on('titlebarQuickPanel'), () => slot('conversation.input.left', 'powertools.quick', QuickPopover, { order: 20 }))
-        const hasLegacyOpenPath = typeof ctx.remote?.session?.openWorkspacePath === 'function'
+        const remote = optionalService('remote')
+        const hasLegacyOpenPath = typeof remote?.session?.openWorkspacePath === 'function'
         control('fileContextMenu', on('fileContextMenu') && !!contextMenus && hasLegacyOpenPath, () => {
           const register = (target, id) => contextMenus.register({
             id, target, order: 60,
@@ -2092,23 +2111,23 @@ function createPowertools(require, archivePlugin, editPlugin) {
                   contextMenus.notify('文件路径已复制', true)
                 } },
                 { id: 'open-file', label: '打开文件', run: async () => {
-                  const result = await ctx.remote.session.openWorkspacePath({ path: value.path })
+                  const result = await remote.session.openWorkspacePath({ path: value.path })
                   if (result?.opened !== true) throw new Error('无法打开此文件')
                 } },
                 { id: 'reveal-path', label: '在文件管理器中显示', separatorBefore: true, run: async () => {
-                  const result = await ctx.remote.session.openWorkspacePath({ path: value.path, action: 'reveal' })
+                  const result = await remote.session.openWorkspacePath({ path: value.path, action: 'reveal' })
                   if (result?.opened !== true) throw new Error('无法在文件管理器中显示此路径')
                 } },
               ]
               if (target === 'file') {
                 try {
-                  const applications = await ctx.remote.session.workspacePathApplications({ path: value.path })
+                  const applications = await remote.session.workspacePathApplications({ path: value.path })
                   if (applications.length) actions.splice(2, 0, {
                     id: 'open-with', label: '用其他应用打开', children: applications.map(application => ({
                       id: `open-with-${application.id}`,
                       label: application.name,
                       run: async () => {
-                        const result = await ctx.remote.session.openWorkspacePath({ path: value.path, application: application.id })
+                        const result = await remote.session.openWorkspacePath({ path: value.path, application: application.id })
                         if (result?.opened !== true) throw new Error(`无法使用 ${application.name} 打开此文件`)
                       },
                     })),
@@ -2123,7 +2142,22 @@ function createPowertools(require, archivePlugin, editPlugin) {
           return () => { file(); directory() }
         })
       }
-      ctx.effect(() => { sync(); const unsubscribe = store.subscribe(sync); return () => { unsubscribe(); for (const dispose of features.values()) dispose?.(); features.clear(); if (ctx.layout.panelInfo.getSnapshot().activePanelId === PANEL) ctx.layout.selectPanel(null) } }, 'powertools: feature registrations')
+      ctx.effect(() => {
+        const disposeAll = () => {
+          for (const dispose of [...features.values()].reverse()) {
+            try { dispose?.() } catch {}
+          }
+          features.clear()
+        }
+        try {
+          sync()
+        } catch (error) {
+          disposeAll()
+          throw error
+        }
+        const unsubscribe = store.subscribe(sync)
+        return () => { unsubscribe(); disposeAll(); if (ctx.layout.panelInfo.getSnapshot().activePanelId === PANEL) ctx.layout.selectPanel(null) }
+      }, 'powertools: feature registrations')
     },
   }
 }
