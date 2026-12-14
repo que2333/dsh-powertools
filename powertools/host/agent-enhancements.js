@@ -71,9 +71,9 @@ export function apply(ctx) {
     if (!current || typeof current !== 'object') return current
     const sections = Array.isArray(current.sections) ? current.sections : []
     const additions = [
-      ...(preferences.bundledRules ? [{ name: 'powertools:conversation-rules', text: BUNDLED_RULES, interpolate: false }] : []),
-      ...(preferences.efficientIO ? [{ name: 'powertools:efficient-io', text: EFFICIENT_IO_RULE, interpolate: false }] : []),
-      ...(preferences.stageUpdates ? [{ name: 'powertools:stage-updates', text: STAGE_UPDATES_RULE, interpolate: false }] : []),
+      ...(preferences.bundledRules ? [{ name: 'powertools:conversation-rules', order: 900, text: BUNDLED_RULES, interpolate: false }] : []),
+      ...(preferences.efficientIO ? [{ name: 'powertools:efficient-io', order: 901, text: EFFICIENT_IO_RULE, interpolate: false }] : []),
+      ...(preferences.stageUpdates ? [{ name: 'powertools:stage-updates', order: 902, text: STAGE_UPDATES_RULE, interpolate: false }] : []),
     ]
     const ownedNames = new Set(['powertools:conversation-rules', 'powertools:efficient-io', 'powertools:stage-updates'])
     if (!additions.length) return { ...current, sections: sections.filter(section => !ownedNames.has(section?.name)) }

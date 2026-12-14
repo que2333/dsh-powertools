@@ -46,6 +46,11 @@ test('prompt additions are independently controlled and preserve other sections 
   const changed = await host.assemble({ sections: [{ name: 'native', text: 'keep' }, { name: 'another-plugin', text: 'also keep' }], tools: ['tool'] })
   assert.deepEqual(changed.sections.map(section => section.name), ['native', 'another-plugin', 'powertools:efficient-io', 'powertools:stage-updates'])
   assert.deepEqual(changed.tools, ['tool'])
+  for (const section of [...initial.sections, ...changed.sections].filter(s => s.name.startsWith('powertools:'))) {
+    assert.equal(typeof section.order, 'number', `${section.name} must carry a numeric order for DSH 0.3.0 system/message serialization`)
+    assert.ok(Number.isFinite(section.order))
+    assert.equal(Object.values(section).includes(undefined), false)
+  }
   assert.match(changed.sections.find(section => section.name === 'powertools:efficient-io').text, /Batch already-known, independent searches/)
   assert.match(changed.sections.find(section => section.name === 'powertools:stage-updates').text, /brief visible progress updates/)
 
